@@ -10,6 +10,7 @@ import 'package:wisata_candi_joacquine/providers/auth_provider.dart';
 import 'package:wisata_candi_joacquine/widgets/item_card.dart';
 import 'package:wisata_candi_joacquine/screens/home_screen.dart';
 import 'package:wisata_candi_joacquine/screens/favorite_screen.dart';
+import 'package:wisata_candi_joacquine/screens/sign_up_screen.dart';
 void main() {
   runApp(
     MultiProvider(
@@ -42,7 +43,8 @@ class MyApp extends StatelessWidget {
       // home: const SignInScreen(),
       // home: SearchScreen(),
       // home: HomeScreen(),
-      home: MainScreen(),
+      // home: MainScreen(),
+      home : SignUpScreen(),
     );
   }
 }
