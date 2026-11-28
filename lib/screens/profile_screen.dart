@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:wisata_candi_joacquine/providers/favorite_provider.dart';
 import 'package:wisata_candi_joacquine/providers/auth_provider.dart';
-import 'package:wisata_candi_joacquine/data/candi_data.dart';
+
 class ProfileScreen extends StatefulWidget {
   const ProfileScreen({super.key});
 
@@ -11,6 +11,10 @@ class ProfileScreen extends StatefulWidget {
 }
 
 class _ProfileScreenState extends State<ProfileScreen> {
+  void signIn() {
+    Navigator.pushNamed(context, '/signin');
+  }
+
   @override
   Widget build(BuildContext context) {
     final favoriteCount = context.watch<FavoriteProvider>().count;
@@ -49,7 +53,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                             child: const CircleAvatar(
                               radius: 50,
                               backgroundImage:
-                              AssetImage('images/placeholder_image.png'),
+                                  AssetImage('images/placeholder_image.png'),
                             ),
                           ),
                           if (auth.isSignedIn)
@@ -74,8 +78,9 @@ class _ProfileScreenState extends State<ProfileScreen> {
                       child: const Row(children: [
                         Icon(Icons.lock, color: Colors.amber),
                         SizedBox(width: 8),
-                        Text('Pengguna', style: TextStyle(
-                            fontSize: 18, fontWeight: FontWeight.bold)),
+                        Text('Pengguna',
+                            style: TextStyle(
+                                fontSize: 18, fontWeight: FontWeight.bold)),
                       ]),
                     ),
                     Expanded(
@@ -94,8 +99,9 @@ class _ProfileScreenState extends State<ProfileScreen> {
                       child: const Row(children: [
                         Icon(Icons.person, color: Colors.blue),
                         SizedBox(width: 8),
-                        Text('Nama', style: TextStyle(
-                            fontSize: 18, fontWeight: FontWeight.bold)),
+                        Text('Nama',
+                            style: TextStyle(
+                                fontSize: 18, fontWeight: FontWeight.bold)),
                       ]),
                     ),
                     Expanded(
@@ -115,8 +121,9 @@ class _ProfileScreenState extends State<ProfileScreen> {
                       child: const Row(children: [
                         Icon(Icons.favorite, color: Colors.red),
                         SizedBox(width: 8),
-                        Text('Favorit', style: TextStyle(
-                            fontSize: 18, fontWeight: FontWeight.bold)),
+                        Text('Favorit',
+                            style: TextStyle(
+                                fontSize: 18, fontWeight: FontWeight.bold)),
                       ]),
                     ),
                     Expanded(
@@ -130,21 +137,17 @@ class _ProfileScreenState extends State<ProfileScreen> {
                   Divider(color: Colors.deepPurple[100]),
                   const SizedBox(height: 20),
 
-                  // Menggunakan status dan fungsi dari AuthProvider dengan argumen yang valid
                   auth.isSignedIn
                       ? TextButton(
-                    onPressed: () {
-                      context.read<AuthProvider>().signOut();
-                    },
-                    child: const Text('Sign Out'),
-                  )
+                          onPressed: () {
+                            context.read<AuthProvider>().signOut();
+                          },
+                          child: const Text('Sign Out'),
+                        )
                       : TextButton(
-                    onPressed: () {
-                      // Memberikan string argumen 'Jakues' ke dalam signIn
-                      context.read<AuthProvider>().signIn('Jakues');
-                    },
-                    child: const Text('Sign In'),
-                  ),
+                          onPressed: signIn,
+                          child: const Text('Sign In'),
+                        ),
                 ],
               ),
             ),
