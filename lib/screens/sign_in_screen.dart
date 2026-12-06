@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/gestures.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:encrypt/encrypt.dart' as encrypt;
 import 'package:wisata_candi_joacquine/providers/auth_provider.dart';
 
 class SignInScreen extends StatefulWidget {
@@ -19,44 +20,97 @@ class _SignInScreenState extends State<SignInScreen> {
   bool _isSignedIn = false;
   bool _obscurePassword = true;
 
+  Future> _retrieveAndDecryptDataFromPrefs(
+    Future<SharedPreferences> prefs,
+  ) async {
+    final sharedPreferences = await prefs;
+    final encryptedUsername = sharedPreferences.getString('username') ?? '';
+    final encryptedPassword = sharedPreferences.getString('password') ?? '';
+    final keyString = sharedPreferences.getString('key') ?? '';
+    final ivString = sharedPreferences.getString('iv') ?? '';
+
+    if (encryptedUsername.isEmpty ||
+        encryptedPassword.isEmpty ||
+        keyString.isEmpty ||
+        ivString.isEmpty) {
+      return {};
+    }
+
+    try {
+      final encrypt.Key key = encrypt.Key.fromBase64(keyString);
+      final encrypt.IV iv = encrypt.IV.fromBase64(ivString);
+      final encrypter = encrypt.Encrypter(encrypt.AES(key));
+
+      final decryptedUsername = encrypter.decrypt64(encryptedUsername, iv: iv);
+      final decryptedPassword = encrypter.decrypt64(encryptedPassword, iv: iv);
+
+      return {
+        'username': decryptedUsername,
+        'password': decryptedPassword,
+      };
+    } catch (e) {
+      debugPrint('Error decrypting credentials: $e');
+      return {};
+    }
+  }
+
   void _signIn() async {
-    final SharedPreferences prefs = await SharedPreferences.getInstance();
-    final String savedUsername = prefs.getString('username') ?? '';
-    final String savedPassword = prefs.getString('password') ?? '';
-    final String enteredUsername = _usernameController.text.trim();
-    final String enteredPassword = _passwordController.text.trim();
+    try {
+      final Future<SharedPreferences> prefsFuture =
+          SharedPreferences.getInstance();
+      final String enteredUsername = _usernameController.text.trim();
+      final String enteredPassword = _passwordController.text.trim();
 
-    if (enteredUsername.isEmpty || enteredPassword.isEmpty) {
-      setState(() {
-        _errorText = 'Nama pengguna dan kata sandi harus diisi.';
-      });
-      return;
-    }
+      debugPrint('Sign in attempt');
 
-    if (savedUsername.isEmpty || savedPassword.isEmpty) {
-      setState(() {
-        _errorText = 'Pengguna belum terdaftar. Silakan daftar terlebih dahulu.';
-      });
-      return;
-    }
+      if (enteredUsername.isEmpty || enteredPassword.isEmpty) {
+        debugPrint('Username and password cannot be empty');
+        setState(() {
+          _errorText = 'Nama pengguna dan kata sandi harus diisi.';
+        });
+        return;
+      }
 
-    if (enteredUsername == savedUsername && enteredPassword == savedPassword) {
-      setState(() {
-        _errorText = '';
-        _isSignedIn = true;
-        prefs.setBool('isSignedIn', true);
-      });
+      final SharedPreferences prefs = await prefsFuture;
+      final data = await _retrieveAndDecryptDataFromPrefs(prefsFuture);
 
-      if (mounted) {
-        context.read<AuthProvider>().signIn(enteredUsername);
-        WidgetsBinding.instance.addPostFrameCallback((_) {
-          Navigator.of(context).popUntil((route) => route.isFirst);
-          Navigator.pushReplacementNamed(context, '/');
+      if (data.isNotEmpty) {
+        final String decryptedUsername = data['username'] ?? '';
+        final String decryptedPassword = data['password'] ?? '';
+
+        if (enteredUsername == decryptedUsername &&
+            enteredPassword == decryptedPassword) {
+          debugPrint('Sign in succeeded');
+          setState(() {
+            _errorText = '';
+            _isSignedIn = true;
+          });
+          await prefs.setBool('isSignedIn', true);
+
+          if (mounted) {
+            context.read<AuthProvider>().signIn(enteredUsername);
+            WidgetsBinding.instance.addPostFrameCallback((_) {
+              Navigator.of(context).popUntil((route) => route.isFirst);
+              Navigator.pushReplacementNamed(context, '/');
+            });
+          }
+        } else {
+          debugPrint('Username or password is incorrect');
+          setState(() {
+            _errorText = 'Nama pengguna atau kata sandi salah.';
+          });
+        }
+      } else {
+        debugPrint('No stored credentials found');
+        setState(() {
+          _errorText =
+              'Pengguna belum terdaftar. Silakan daftar terlebih dahulu.';
         });
       }
-    } else {
+    } catch (e) {
+      debugPrint('An error occurred: $e');
       setState(() {
-        _errorText = 'Nama pengguna atau kata sandi salah.';
+        _errorText = 'Terjadi kesalahan saat masuk.';
       });
     }
   }
@@ -112,7 +166,8 @@ class _SignInScreenState extends State<SignInScreen> {
                   RichText(
                     text: TextSpan(
                       text: 'Belum punya akun? ',
-                      style: const TextStyle(fontSize: 16, color: Colors.deepPurple),
+                      style: const TextStyle(
+                          fontSize: 16, color: Colors.deepPurple),
                       children: [
                         TextSpan(
                           text: 'Daftar di sini.',
