@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:encrypt/encrypt.dart' as encrypt;
 
 class SignUpScreen extends StatefulWidget {
   const SignUpScreen({super.key});
@@ -34,9 +35,27 @@ class _SignUpScreenState extends State<SignUpScreen> {
       return;
     }
 
-    prefs.setString('fulname', name);
-    prefs.setString('username', username);
-    prefs.setString('password', password);
+    if (name.isEmpty || username.isEmpty || password.isEmpty) {
+      setState(() {
+        _errorText = 'Nama, nama pengguna, dan kata sandi tidak boleh kosong.';
+      });
+      return;
+    }
+
+    final encrypt.Key key = encrypt.Key.fromLength(32);
+    final encrypt.IV iv = encrypt.IV.fromLength(16);
+    final encrypter = encrypt.Encrypter(encrypt.AES(key));
+
+    final encryptedName = encrypter.encrypt(name, iv: iv);
+    final encryptedUsername = encrypter.encrypt(username, iv: iv);
+    final encryptedPassword = encrypter.encrypt(password, iv: iv);
+
+    await prefs.setString('fulname', encryptedName.base64);
+    await prefs.setString('fullname', encryptedName.base64);
+    await prefs.setString('username', encryptedUsername.base64);
+    await prefs.setString('password', encryptedPassword.base64);
+    await prefs.setString('key', key.base64);
+    await prefs.setString('iv', iv.base64);
 
     if (mounted) {
       Navigator.pushReplacementNamed(context, '/signin');
