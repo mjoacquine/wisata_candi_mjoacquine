@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:encrypt/encrypt.dart' as encrypt;
 import 'package:wisata_candi_joacquine/providers/favorite_provider.dart';
 import 'package:wisata_candi_joacquine/providers/auth_provider.dart';
 
@@ -11,6 +13,140 @@ class ProfileScreen extends StatefulWidget {
 }
 
 class _ProfileScreenState extends State<ProfileScreen> {
+  String _fullName = '';
+  String _username = '';
+  bool _isSignedInPrefs = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadAndDecryptUserData();
+  }
+
+  Future<void> _loadAndDecryptUserData() async {
+    final prefs = await SharedPreferences.getInstance();
+    final isSignedIn = prefs.getBool('isSignedIn') ?? false;
+    final encryptedFullName =
+        prefs.getString('fullname') ?? prefs.getString('fulname') ?? '';
+    final encryptedUsername = prefs.getString('username') ?? '';
+    final keyString = prefs.getString('key') ?? '';
+    final ivString = prefs.getString('iv') ?? '';
+
+    String decryptedName = '';
+    String decryptedUsername = '';
+
+    if (isSignedIn &&
+        keyString.isNotEmpty &&
+        ivString.isNotEmpty &&
+        (encryptedFullName.isNotEmpty || encryptedUsername.isNotEmpty)) {
+      try {
+        final key = encrypt.Key.fromBase64(keyString);
+        final iv = encrypt.IV.fromBase64(ivString);
+        final encrypter = encrypt.Encrypter(encrypt.AES(key));
+
+        if (encryptedFullName.isNotEmpty) {
+          decryptedName = encrypter.decrypt64(encryptedFullName, iv: iv);
+        }
+        if (encryptedUsername.isNotEmpty) {
+          decryptedUsername = encrypter.decrypt64(encryptedUsername, iv: iv);
+        }
+      } catch (_) {
+        decryptedName = '';
+        decryptedUsername = '';
+      }
+    }
+
+    if (!mounted) return;
+    setState(() {
+      _isSignedInPrefs = isSignedIn;
+      _fullName = decryptedName;
+      _username = decryptedUsername;
+    });
+  }
+
+  Future<void> editFullName(String newName) async {
+    if (newName.trim().isEmpty) return;
+
+    final prefs = await SharedPreferences.getInstance();
+    final keyString = prefs.getString('key') ?? '';
+    final ivString = prefs.getString('iv') ?? '';
+
+    encrypt.Key key;
+    encrypt.IV iv;
+
+    if (keyString.isNotEmpty && ivString.isNotEmpty) {
+      key = encrypt.Key.fromBase64(keyString);
+      iv = encrypt.IV.fromBase64(ivString);
+    } else {
+      key = encrypt.Key.fromLength(32);
+      iv = encrypt.IV.fromLength(16);
+      await prefs.setString('key', key.base64);
+      await prefs.setString('iv', iv.base64);
+    }
+
+    final encrypter = encrypt.Encrypter(encrypt.AES(key));
+    final encryptedNewName = encrypter.encrypt(newName.trim(), iv: iv).base64;
+
+    await prefs.setString('fullname', encryptedNewName);
+    await prefs.setString('fulname', encryptedNewName);
+
+    if (!mounted) return;
+    setState(() {
+      _fullName = newName.trim();
+    });
+  }
+
+  Future<void> _showEditFullNameDialog() async {
+    final controller = TextEditingController(text: _fullName);
+    await showDialog<void>(
+      context: context,
+      builder: (dialogContext) {
+        return AlertDialog(
+          title: const Text('Edit Nama'),
+          content: TextField(
+            controller: controller,
+            decoration: const InputDecoration(
+              labelText: 'Nama Lengkap',
+              border: OutlineInputBorder(),
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext),
+              child: const Text('Batal'),
+            ),
+            ElevatedButton(
+              onPressed: () async {
+                final updatedName = controller.text;
+                Navigator.pop(dialogContext);
+                await editFullName(updatedName);
+              },
+              child: const Text('Simpan'),
+            ),
+          ],
+        );
+      },
+    );
+  }
+
+  Future<void> signOut() async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setBool('isSignedIn', false);
+    await prefs.setString('name', '');
+    await prefs.setString('fullname', '');
+    await prefs.setString('fulname', '');
+    await prefs.setString('username', '');
+    await prefs.setString('password', '');
+
+    if (!mounted) return;
+    context.read<AuthProvider>().signOut();
+    setState(() {
+      _isSignedInPrefs = false;
+      _fullName = '';
+      _username = '';
+    });
+  }
+
   void signIn() {
     Navigator.pushNamed(context, '/signin');
   }
@@ -21,6 +157,10 @@ class _ProfileScreenState extends State<ProfileScreen> {
 
     // Mengambil status dan data dari AuthProvider
     final auth = context.watch<AuthProvider>();
+    final bool isSignedIn = auth.isSignedIn || _isSignedInPrefs;
+    final String displayUsername =
+        _username.isNotEmpty ? _username : auth.username;
+    final String displayFullName = _fullName;
 
     return Scaffold(
       body: Stack(
@@ -47,7 +187,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
                         children: [
                           Container(
                             decoration: BoxDecoration(
-                              border: Border.all(color: Colors.deepPurple, width: 2),
+                              border:
+                                  Border.all(color: Colors.deepPurple, width: 2),
                               shape: BoxShape.circle,
                             ),
                             child: const CircleAvatar(
@@ -84,7 +225,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                       ]),
                     ),
                     Expanded(
-                      child: Text(': ${auth.isSignedIn ? auth.username : ''}',
+                      child: Text(': ${isSignedIn ? displayUsername : ''}',
                           style: const TextStyle(fontSize: 18)),
                     ),
                   ]),
@@ -105,10 +246,14 @@ class _ProfileScreenState extends State<ProfileScreen> {
                       ]),
                     ),
                     Expanded(
-                      child: Text(': ${auth.isSignedIn ? 'Jakues Wirya' : ''}',
+                      child: Text(': ${isSignedIn ? displayFullName : ''}',
                           style: const TextStyle(fontSize: 18)),
                     ),
-                    if (auth.isSignedIn) const Icon(Icons.edit),
+                    if (auth.isSignedIn)
+                      IconButton(
+                        onPressed: _showEditFullNameDialog,
+                        icon: const Icon(Icons.edit),
+                      ),
                   ]),
                   const SizedBox(height: 4),
                   Divider(color: Colors.deepPurple[100]),
@@ -140,7 +285,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                   auth.isSignedIn
                       ? TextButton(
                           onPressed: () {
-                            context.read<AuthProvider>().signOut();
+                            signOut();
                           },
                           child: const Text('Sign Out'),
                         )
