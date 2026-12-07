@@ -42,8 +42,8 @@ class MyApp extends StatelessWidget {
       // home: ProfileScreen(),
       // home: const SignInScreen(),
       // home: SearchScreen(),
-      home: HomeScreen(),
-      // home: MainScreen(),
+      // home: HomeScreen(),
+      home: MainScreen(),
       // home : SignUpScreen(),
     );
   }
