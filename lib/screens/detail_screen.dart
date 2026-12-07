@@ -65,8 +65,9 @@ class _DetailScreenState extends State<DetailScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final isFavProvider =
-        context.watch<FavoriteProvider>().isFavorite(widget.candi.name);
+    final isFavProvider = context.watch<FavoriteProvider>().isFavorite(
+      widget.candi.name,
+    );
     final bool activeFav = isSignedIn && (isFavorite || isFavProvider);
 
     return Scaffold(
@@ -77,18 +78,21 @@ class _DetailScreenState extends State<DetailScreen> {
             Stack(
               children: [
                 // Gambar utama
-                Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 8),
-                  child: ClipRRect(
-                    borderRadius: BorderRadius.circular(20),
-                    child: Image.asset(
-                      widget.candi.imageAsset,
-                      width: double.infinity,
-                      height: 300,
-                      fit: BoxFit.cover,
+                Hero(
+                  tag: widget.candi.imageAsset,
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 8.0),
+                    child: ClipRRect(
+                      borderRadius: BorderRadius.circular(20),
+                      child: Image.asset(
+                        widget.candi.imageAsset,
+                        width: double.infinity,
+                        height: 300,
+                      ),
                     ),
                   ),
                 ),
+
                 // Tombol back kustom
                 Padding(
                   padding: const EdgeInsets.symmetric(
@@ -162,10 +166,7 @@ class _DetailScreenState extends State<DetailScreen> {
                   // Info bawah
                   const Text(
                     'Deskripsi',
-                    style: TextStyle(
-                      fontSize: 16,
-                      fontWeight: FontWeight.bold,
-                    ),
+                    style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
                   ),
                   const SizedBox(height: 16),
                   Text(widget.candi.description),
@@ -182,10 +183,7 @@ class _DetailScreenState extends State<DetailScreen> {
                   Divider(color: Colors.deepPurple.shade100),
                   const Text(
                     'Galeri',
-                    style: TextStyle(
-                      fontSize: 16,
-                      fontWeight: FontWeight.bold,
-                    ),
+                    style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
                   ),
                   const SizedBox(height: 10),
                   SizedBox(
@@ -231,10 +229,7 @@ class _DetailScreenState extends State<DetailScreen> {
                   const SizedBox(height: 4),
                   const Text(
                     'Tap untuk memperbesar',
-                    style: TextStyle(
-                      fontSize: 12,
-                      color: Colors.black54,
-                    ),
+                    style: TextStyle(fontSize: 12, color: Colors.black54),
                   ),
                 ],
               ),
@@ -247,9 +242,7 @@ class _DetailScreenState extends State<DetailScreen> {
         onPressed: () {
           Navigator.push(
             context,
-            MaterialPageRoute(
-              builder: (_) => const ProfileScreen(),
-            ),
+            MaterialPageRoute(builder: (_) => const ProfileScreen()),
           );
         },
         child: const Icon(Icons.person),

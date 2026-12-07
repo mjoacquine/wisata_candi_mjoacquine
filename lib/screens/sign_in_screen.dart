@@ -20,7 +20,7 @@ class _SignInScreenState extends State<SignInScreen> {
   bool _isSignedIn = false;
   bool _obscurePassword = true;
 
-  Future> _retrieveAndDecryptDataFromPrefs(
+  Future _retrieveAndDecryptDataFromPrefs(
     Future<SharedPreferences> prefs,
   ) async {
     final sharedPreferences = await prefs;
