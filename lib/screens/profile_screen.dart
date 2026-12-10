@@ -1,4 +1,7 @@
+import 'dart:io';
+
 import 'package:flutter/material.dart';
+import 'package:image_picker/image_picker.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:encrypt/encrypt.dart' as encrypt;
@@ -13,14 +16,77 @@ class ProfileScreen extends StatefulWidget {
 }
 
 class _ProfileScreenState extends State<ProfileScreen> {
+  static const String _profileImageKey = 'profile_image_path';
+
   String _fullName = '';
   String _username = '';
   bool _isSignedInPrefs = false;
+
+  String _imageFile = '';
+  final picker = ImagePicker();
 
   @override
   void initState() {
     super.initState();
     _loadAndDecryptUserData();
+    _loadProfileImage();
+  }
+
+  Future<void> _loadProfileImage() async {
+    final prefs = await SharedPreferences.getInstance();
+    final savedPath = prefs.getString(_profileImageKey) ?? '';
+    if (!mounted) return;
+    setState(() {
+      _imageFile = savedPath;
+    });
+  }
+
+  Future<void> _getImage(ImageSource source) async {
+    final pickedFile = await picker.pickImage(source: source);
+    if (pickedFile != null) {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setString(_profileImageKey, pickedFile.path);
+
+      if (!mounted) return;
+      setState(() {
+        _imageFile = pickedFile.path;
+      });
+    }
+  }
+
+  void _showPicker() {
+    showModalBottomSheet(
+      context: context,
+      builder: (BuildContext context) {
+        return Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const ListTile(
+              title: Text(
+                'Image Source',
+                style: TextStyle(fontWeight: FontWeight.bold),
+              ),
+            ),
+            ListTile(
+              leading: const Icon(Icons.photo_library),
+              title: const Text('Gallery'),
+              onTap: () {
+                Navigator.of(context).pop();
+                _getImage(ImageSource.gallery);
+              },
+            ),
+            ListTile(
+              leading: const Icon(Icons.photo_camera),
+              title: const Text('Camera'),
+              onTap: () {
+                Navigator.of(context).pop();
+                _getImage(ImageSource.camera);
+              },
+            ),
+          ],
+        );
+      },
+    );
   }
 
   Future<void> _loadAndDecryptUserData() async {
@@ -191,15 +257,18 @@ class _ProfileScreenState extends State<ProfileScreen> {
                                   Border.all(color: Colors.deepPurple, width: 2),
                               shape: BoxShape.circle,
                             ),
-                            child: const CircleAvatar(
+                            child: CircleAvatar(
                               radius: 50,
-                              backgroundImage:
-                                  AssetImage('images/placeholder_image.png'),
+                              backgroundImage: _imageFile.isNotEmpty
+                                  ? FileImage(File(_imageFile))
+                                  : const AssetImage(
+                                          'images/placeholder_image.png')
+                                      as ImageProvider,
                             ),
                           ),
                           if (auth.isSignedIn)
                             IconButton(
-                              onPressed: () {},
+                              onPressed: _showPicker,
                               icon: Icon(
                                 Icons.camera_alt,
                                 color: Colors.deepPurple[50],
