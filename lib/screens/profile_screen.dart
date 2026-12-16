@@ -1,10 +1,14 @@
 import 'dart:io';
+import 'dart:typed_data';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:encrypt/encrypt.dart' as encrypt;
+import 'package:wisata_candi_joacquine/data/candi_data.dart';
+import 'package:wisata_candi_joacquine/models/candi.dart';
 import 'package:wisata_candi_joacquine/providers/favorite_provider.dart';
 import 'package:wisata_candi_joacquine/providers/auth_provider.dart';
 
@@ -21,8 +25,10 @@ class _ProfileScreenState extends State<ProfileScreen> {
   String _fullName = '';
   String _username = '';
   bool _isSignedInPrefs = false;
+  int _favoriteCandiCountPrefs = 0;
 
   String _imageFile = '';
+  Uint8List? _webImageBytes;
   final picker = ImagePicker();
 
   @override
@@ -46,6 +52,16 @@ class _ProfileScreenState extends State<ProfileScreen> {
     if (pickedFile != null) {
       final prefs = await SharedPreferences.getInstance();
       await prefs.setString(_profileImageKey, pickedFile.path);
+
+      if (kIsWeb) {
+        final Uint8List bytes = await pickedFile.readAsBytes();
+        if (!mounted) return;
+        setState(() {
+          _imageFile = pickedFile.path;
+          _webImageBytes = bytes;
+        });
+        return;
+      }
 
       if (!mounted) return;
       setState(() {
@@ -116,9 +132,18 @@ class _ProfileScreenState extends State<ProfileScreen> {
         if (encryptedUsername.isNotEmpty) {
           decryptedUsername = encrypter.decrypt64(encryptedUsername, iv: iv);
         }
-      } catch (_) {
+      } catch (e) {
+        debugPrint('Error decrypting profile data: $e');
         decryptedName = '';
         decryptedUsername = '';
+      }
+    }
+
+    int favCount = 0;
+    for (final Candi candi in candiList) {
+      final bool isFav = prefs.getBool('favorite_${candi.name}') ?? false;
+      if (isFav) {
+        favCount++;
       }
     }
 
@@ -127,6 +152,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
       _isSignedInPrefs = isSignedIn;
       _fullName = decryptedName;
       _username = decryptedUsername;
+      _favoriteCandiCountPrefs = favCount;
     });
   }
 
@@ -193,6 +219,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
         );
       },
     );
+    controller.dispose();
   }
 
   Future<void> signOut() async {
@@ -203,6 +230,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
     await prefs.setString('fulname', '');
     await prefs.setString('username', '');
     await prefs.setString('password', '');
+    await prefs.setString(_profileImageKey, '');
 
     if (!mounted) return;
     context.read<AuthProvider>().signOut();
@@ -210,16 +238,23 @@ class _ProfileScreenState extends State<ProfileScreen> {
       _isSignedInPrefs = false;
       _fullName = '';
       _username = '';
+      _imageFile = '';
+      _webImageBytes = null;
     });
   }
 
   void signIn() {
-    Navigator.pushNamed(context, '/signin');
+    Navigator.pushNamed(context, '/signin').then((_) {
+      _loadAndDecryptUserData();
+      _loadProfileImage();
+    });
   }
 
   @override
   Widget build(BuildContext context) {
-    final favoriteCount = context.watch<FavoriteProvider>().count;
+    final providerFavCount = context.watch<FavoriteProvider>().count;
+    final favoriteCount =
+        providerFavCount > 0 ? providerFavCount : _favoriteCandiCountPrefs;
 
     // Mengambil status dan data dari AuthProvider
     final auth = context.watch<AuthProvider>();
@@ -227,6 +262,9 @@ class _ProfileScreenState extends State<ProfileScreen> {
     final String displayUsername =
         _username.isNotEmpty ? _username : auth.username;
     final String displayFullName = _fullName;
+
+    final bool hasValidFile =
+        !kIsWeb && _imageFile.isNotEmpty && File(_imageFile).existsSync();
 
     return Scaffold(
       body: Stack(
@@ -257,16 +295,39 @@ class _ProfileScreenState extends State<ProfileScreen> {
                                   Border.all(color: Colors.deepPurple, width: 2),
                               shape: BoxShape.circle,
                             ),
-                            child: CircleAvatar(
-                              radius: 50,
-                              backgroundImage: _imageFile.isNotEmpty
-                                  ? FileImage(File(_imageFile))
-                                  : const AssetImage(
-                                          'images/placeholder_image.png')
-                                      as ImageProvider,
+                            child: ClipOval(
+                              child: SizedBox(
+                                width: 100,
+                                height: 100,
+                                child: kIsWeb && _webImageBytes != null
+                                    ? Image.memory(
+                                        _webImageBytes!,
+                                        fit: BoxFit.cover,
+                                      )
+                                    : hasValidFile
+                                        ? Image.file(
+                                            File(_imageFile),
+                                            fit: BoxFit.cover,
+                                          )
+                                        : Image.asset(
+                                            'images/placeholder_image.png',
+                                            fit: BoxFit.cover,
+                                            errorBuilder:
+                                                (context, error, stackTrace) {
+                                              return Container(
+                                                color: Colors.deepPurple[100],
+                                                child: const Icon(
+                                                  Icons.person,
+                                                  size: 50,
+                                                  color: Colors.deepPurple,
+                                                ),
+                                              );
+                                            },
+                                          ),
+                              ),
                             ),
                           ),
-                          if (auth.isSignedIn)
+                          if (isSignedIn)
                             IconButton(
                               onPressed: _showPicker,
                               icon: Icon(
@@ -318,7 +379,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                       child: Text(': ${isSignedIn ? displayFullName : ''}',
                           style: const TextStyle(fontSize: 18)),
                     ),
-                    if (auth.isSignedIn)
+                    if (isSignedIn)
                       IconButton(
                         onPressed: _showEditFullNameDialog,
                         icon: const Icon(Icons.edit),
@@ -337,37 +398,4 @@ class _ProfileScreenState extends State<ProfileScreen> {
                         SizedBox(width: 8),
                         Text('Favorit',
                             style: TextStyle(
-                                fontSize: 18, fontWeight: FontWeight.bold)),
-                      ]),
-                    ),
-                    Expanded(
-                      child: Text(': $favoriteCount',
-                          style: const TextStyle(fontSize: 18)),
-                    ),
-                  ]),
-
-                  // TODO: 4. Buat ProfileActions (Slide hal. 17)
-                  const SizedBox(height: 4),
-                  Divider(color: Colors.deepPurple[100]),
-                  const SizedBox(height: 20),
-
-                  auth.isSignedIn
-                      ? TextButton(
-                          onPressed: () {
-                            signOut();
-                          },
-                          child: const Text('Sign Out'),
-                        )
-                      : TextButton(
-                          onPressed: signIn,
-                          child: const Text('Sign In'),
-                        ),
-                ],
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
+                                fontSize: 18, fontWeight:
