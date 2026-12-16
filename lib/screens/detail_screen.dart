@@ -88,6 +88,7 @@ class _DetailScreenState extends State<DetailScreen> {
                         widget.candi.imageAsset,
                         width: double.infinity,
                         height: 300,
+                        fit: BoxFit.cover,
                       ),
                     ),
                   ),
@@ -160,7 +161,7 @@ class _DetailScreenState extends State<DetailScreen> {
                   ),
                   // Pemisah
                   const SizedBox(height: 16),
-                  Divider(color: Colors.deepPurple.shade100),
+                  const Divider(color: Colors.deepPurple),
                   const SizedBox(height: 16),
 
                   // Info bawah
@@ -195,7 +196,47 @@ class _DetailScreenState extends State<DetailScreen> {
                         return Padding(
                           padding: const EdgeInsets.only(right: 8),
                           child: GestureDetector(
-                            onTap: () {},
+                            onTap: () {
+                              showDialog(
+                                context: context,
+                                builder: (BuildContext context) {
+                                  return Dialog(
+                                    backgroundColor: Colors.transparent,
+                                    insetPadding: const EdgeInsets.all(10),
+                                    child: Stack(
+                                      alignment: Alignment.center,
+                                      children: [
+                                        ClipRRect(
+                                          borderRadius: BorderRadius.circular(16),
+                                          child: CachedNetworkImage(
+                                            imageUrl: widget.candi.imageUrls[index],
+                                            fit: BoxFit.contain,
+                                            placeholder: (context, url) =>
+                                                const CircularProgressIndicator(),
+                                            errorWidget: (context, url, error) =>
+                                                const Icon(Icons.error),
+                                          ),
+                                        ),
+                                        Positioned(
+                                          top: 20,
+                                          right: 20,
+                                          child: IconButton(
+                                            icon: const Icon(
+                                              Icons.close,
+                                              color: Colors.white,
+                                              size: 30,
+                                            ),
+                                            onPressed: () {
+                                              Navigator.of(context).pop();
+                                            },
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  );
+                                },
+                              );
+                            },
                             child: Container(
                               decoration: BoxDecoration(
                                 borderRadius: BorderRadius.circular(12),
